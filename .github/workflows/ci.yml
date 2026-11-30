@@ -50,7 +50,7 @@ jobs:
       # A newer published contract isn't a failure here: api-sync.yml opens a pull request for it.
       - name: Compare with the live contract
         run: |
-          curl -fsS https://compositecode.github.io/substratalapps.com/openapi.yaml -o /tmp/live.yaml
+          curl -fsSL https://docs.substratalapps.com/openapi.yaml -o /tmp/live.yaml
           if ! cmp -s /tmp/live.yaml api/openapi.yaml; then
             echo "::notice::The published openapi.yaml differs from api/openapi.yaml. api-sync.yml will open a pull request."
           fi
