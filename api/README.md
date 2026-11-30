@@ -1,7 +1,7 @@
 # API contract
 
 `openapi.yaml` is a snapshot of the Platform API's published contract,
-<https://compositecode.github.io/substratalapps.com/openapi.yaml>. The C# client in
+<https://docs.substratalapps.com/openapi.yaml>. The C# client in
 `src/Substratal.Hub.Core/Api/Generated` is generated from it by `scripts/gen-api.sh`.
 
 | | Current |
@@ -12,7 +12,7 @@
 
 ## Two version numbers
 
-- **`Substratal-Version`** is the API version, a whole number sent as a request header on every call. It changes only for a breaking change. The old version keeps working for at least 6 months, and responses to it carry `Deprecation` and `Sunset` headers. See [Conventions → Versioning](https://compositecode.github.io/substratalapps.com/api-reference/conventions/#versioning).
+- **`Substratal-Version`** is the API version, a whole number sent as a request header on every call. It changes only for a breaking change. The old version keeps working for at least 6 months, and responses to it carry `Deprecation` and `Sunset` headers. See [Conventions → Versioning](https://docs.substratalapps.com/api-reference/conventions/#versioning).
 - **`info.version`** in `openapi.yaml` is the contract revision. It moves with every additive change: new endpoints, new optional fields, new enum values. None of those need a new `Substratal-Version`.
 
 ## Updating

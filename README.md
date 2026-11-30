@@ -1,6 +1,6 @@
 # Substratal Hub for Windows
 
-The Windows edition of the **Substratal Hub**, the client for the [Substratal Apps Platform API](https://compositecode.github.io/substratalapps.com/). It's built management-first: the Administration and Developer sections (users, access, roles, audit, Applications, API keys, webhooks, tenants) come before the personal ones.
+The Windows edition of the **Substratal Hub**, the client for the [Substratal Apps Platform API](https://docs.substratalapps.com/). It's built management-first: the Administration and Developer sections (users, access, roles, audit, Applications, API keys, webhooks, tenants) come before the personal ones.
 
 | | |
 |---|---|
