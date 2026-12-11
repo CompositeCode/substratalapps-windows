@@ -52,6 +52,10 @@ namespace Substratal.Hub.Core.Api.Generated.Models
         #pragma warning disable CS1591
         RoleRemoved,
         #pragma warning restore CS1591
+        [EnumMember(Value = "user.updated")]
+        #pragma warning disable CS1591
+        UserUpdated,
+        #pragma warning restore CS1591
         [EnumMember(Value = "user.suspended")]
         #pragma warning disable CS1591
         UserSuspended,
@@ -67,6 +71,10 @@ namespace Substratal.Hub.Core.Api.Generated.Models
         [EnumMember(Value = "user.expired")]
         #pragma warning disable CS1591
         UserExpired,
+        #pragma warning restore CS1591
+        [EnumMember(Value = "profile.updated")]
+        #pragma warning disable CS1591
+        ProfileUpdated,
         #pragma warning restore CS1591
         [EnumMember(Value = "organization.member_added")]
         #pragma warning disable CS1591
