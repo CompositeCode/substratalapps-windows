@@ -36,11 +36,12 @@ public sealed partial class UsersViewModel(SubstratalApiClient api) : Observable
     [ObservableProperty] public partial string? Status { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool HasMore { get; set; }
+    /// <summary>The last load's failure, presented by the shared error control. Null when the last load worked.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
-    public partial string? ErrorMessage { get; set; }
+    public partial ErrorState? Failure { get; set; }
 
-    public bool HasError => ErrorMessage is not null;
+    public bool HasError => Failure is not null;
     [ObservableProperty] public partial bool IsEmpty { get; set; }
 
     /// <summary>Raised with a user id when the search box holds an exact id: the view navigates to USR-03.</summary>
@@ -79,7 +80,7 @@ public sealed partial class UsersViewModel(SubstratalApiClient api) : Observable
     async Task LoadPageAsync()
     {
         IsLoading = true;
-        ErrorMessage = null;
+        Failure = null;
         try
         {
             var page = await api.Users.GetAsync(r =>
@@ -96,18 +97,14 @@ public sealed partial class UsersViewModel(SubstratalApiClient api) : Observable
             cursor = page?.Page?.NextCursor;
             HasMore = page?.Page?.HasMore ?? false;
         }
-        catch (Error e)
+        catch (Exception e) when (ErrorState.From(e) is not null)
         {
-            ErrorMessage = ErrorCopy.For(ApiError.From(e))?.Message;
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "You're offline. Showing nothing until you reconnect.";
+            Failure = ErrorState.From(e);
         }
         finally
         {
             IsLoading = false;
-            IsEmpty = Users.Count == 0 && ErrorMessage is null;
+            IsEmpty = Users.Count == 0 && Failure is null;
         }
     }
 }

@@ -28,26 +28,35 @@ public static class HubServices
     internal const string ApiClient = "substratal-api";
 
     /// <summary>
-    /// Registers the API pipeline: resilience (outermost, so each attempt re-runs the handlers below it) →
-    /// <see cref="ApiVersionHandler"/> → <see cref="BearerHandler"/> → <see cref="SocketsHttpHandler"/>.
-    /// The platform supplies <see cref="ITokenStore"/>.
+    /// Registers the API pipeline: <see cref="SystemStateHandler"/> → resilience (so each attempt re-runs the handlers
+    /// below it) → <see cref="ApiVersionHandler"/> → <see cref="StepUpHandler"/> → <see cref="BearerHandler"/> →
+    /// <see cref="SocketsHttpHandler"/>. The platform supplies <see cref="ITokenStore"/> and, optionally,
+    /// <see cref="IStepUpPrompt"/>.
     /// </summary>
     public static IServiceCollection AddSubstratalHubCore(this IServiceCollection services, HubClientInfo client)
     {
         services.AddSingleton(client);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ApiVersionStatus>();
+        services.AddSingleton<SystemStatus>();
         services.AddSingleton<FeatureFlags>();
+        services.AddTransient<SystemStateHandler>();
+        // The platform registers IStepUpPrompt (the GLB-03 dialog); without one, step-up failures pass through.
+        services.AddTransient(sp => new StepUpHandler(sp.GetRequiredService<SessionManager>(), sp.GetService<IStepUpPrompt>()));
         services.AddTransient(sp => new ApiVersionHandlerFactory(sp.GetRequiredService<ApiVersionStatus>(), client).Create());
         services.AddTransient<BearerHandler>();
 
         services.AddHttpClient(AuthClient, http => Configure(http))
             .ConfigurePrimaryHttpMessageHandler(Transport)
+            .AddHttpMessageHandler<SystemStateHandler>()
             .AddHttpMessageHandler<ApiVersionHandler>();
 
+        // Outermost first. SystemStateHandler sees each request's final outcome; StepUpHandler sits outside
+        // BearerHandler so a replay after "Confirm it's you" carries the new access token.
         var api = services.AddHttpClient(ApiClient, http => Configure(http)).ConfigurePrimaryHttpMessageHandler(Transport);
+        api.AddHttpMessageHandler<SystemStateHandler>();
         api.AddResilienceHandler("substratal", ConfigureResilience);
-        api.AddHttpMessageHandler<ApiVersionHandler>().AddHttpMessageHandler<BearerHandler>();
+        api.AddHttpMessageHandler<ApiVersionHandler>().AddHttpMessageHandler<StepUpHandler>().AddHttpMessageHandler<BearerHandler>();
 
         services.AddSingleton(sp => new SessionManager(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(AuthClient),
@@ -67,6 +76,15 @@ public static class HubServices
         });
         services.AddSingleton(sp => new SubstratalApiClient(sp.GetRequiredService<ApiAdapterHolder>().Adapter));
         services.AddSingleton<Capabilities.CapabilitiesService>();
+        services.AddSingleton(sp => new ConnectivityMonitor(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(AuthClient),
+            sp.GetRequiredService<SystemStatus>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new PlatformSettingsService(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(AuthClient),
+            sp.GetRequiredService<SessionManager>(),
+            sp.GetRequiredService<SystemStatus>(),
+            sp.GetRequiredService<FeatureFlags>()));
         return services;
     }
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml;
 using Substratal.Hub.Core;
+using Substratal.Hub.Core.Api;
 using Substratal.Hub.Core.Auth;
 using Substratal.Hub.Core.Capabilities;
 using Substratal.Hub.Core.ViewModels;
@@ -24,6 +25,7 @@ public partial class App : Application
             {
                 services.AddSubstratalHubCore(new HubClientInfo("Windows", AppInfo.Version, RuntimeInformation.OSDescription));
                 services.AddSingleton<ITokenStore, CredentialLockerTokenStore>();
+                services.AddSingleton<IStepUpPrompt, ConfirmItsYouPrompt>();
                 services.AddSingleton<ThemeService>();
                 services.AddSingleton<AppPreferences>();
                 services.AddTransient<SignInViewModel>();
@@ -53,8 +55,13 @@ public partial class App : Application
         session.Ended += (_, reason) => main.DispatcherQueue.TryEnqueue(() =>
         {
             Services.GetRequiredService<CapabilitiesService>().Clear();
+            Services.GetRequiredService<SystemStatus>().Reset();
             main.ShowSignIn(reason);
         });
+
+        // GLB-03: probe /health while offline or in maintenance, and show the platform announcement even before sign-in.
+        Services.GetRequiredService<ConnectivityMonitor>();
+        _ = Services.GetRequiredService<PlatformSettingsService>().RefreshAsync();
 
         main.ShowSignIn(null);
         try

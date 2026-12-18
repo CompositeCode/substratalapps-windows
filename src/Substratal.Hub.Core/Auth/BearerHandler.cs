@@ -12,6 +12,7 @@ public sealed class BearerHandler(SessionManager session) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var replay = await HttpRequestCloner.SnapshotAsync(request, cancellationToken).ConfigureAwait(false);
         var token = await session.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -22,22 +23,8 @@ public sealed class BearerHandler(SessionManager session) : DelegatingHandler
         if (fresh is null) return response;
 
         response.Dispose();
-        using var retry = await CloneAsync(request, cancellationToken).ConfigureAwait(false);
+        using var retry = replay.Create();
         retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fresh);
         return await base.SendAsync(retry, cancellationToken).ConfigureAwait(false);
-    }
-
-    static async Task<HttpRequestMessage> CloneAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var clone = new HttpRequestMessage(request.Method, request.RequestUri) { Version = request.Version, VersionPolicy = request.VersionPolicy };
-        foreach (var h in request.Headers) clone.Headers.TryAddWithoutValidation(h.Key, h.Value);
-        if (request.Content is not null)
-        {
-            var bytes = await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            clone.Content = new ByteArrayContent(bytes);
-            foreach (var h in request.Content.Headers) clone.Content.Headers.TryAddWithoutValidation(h.Key, h.Value);
-        }
-        foreach (var o in request.Options) clone.Options.Set(new HttpRequestOptionsKey<object?>(o.Key), o.Value);
-        return clone;
     }
 }

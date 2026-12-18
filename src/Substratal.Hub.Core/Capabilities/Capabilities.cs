@@ -112,7 +112,7 @@ public sealed class CapabilitiesService(SubstratalApiClient api)
         {
             page = await api.Roles.GetAsync(r => { r.QueryParameters.Scope = "platform"; r.QueryParameters.Limit = 100; }, cancellationToken).ConfigureAwait(false);
         }
-        catch (Error e) when (e.ResponseStatusCode == 403)
+        catch (Exception e) when (Api.ApiError.Of(e)?.Status == 403)
         {
             // A member with no admin permissions can't read the role catalog. That's the expected answer, not a failure.
             page = null;

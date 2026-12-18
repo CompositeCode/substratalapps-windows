@@ -20,8 +20,11 @@ sealed class StubHandler(params Func<HttpRequestMessage, HttpResponseMessage>[] 
     {
         Requests.Add(request);
         Bodies.Add(request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken));
-        var response = responses[Math.Min(next++, responses.Length - 1)](request);
+        var n = next++;
+        var response = responses[Math.Min(n, responses.Length - 1)](request);
         response.RequestMessage = request;
+        // Like the API, every response carries a request id.
+        if (!response.Headers.Contains("X-Request-Id")) response.Headers.TryAddWithoutValidation("X-Request-Id", $"req_test_{Guid.NewGuid():N}");
         return response;
     }
 
