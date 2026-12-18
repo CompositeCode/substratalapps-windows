@@ -29,11 +29,19 @@ public sealed partial class ShellPage : Page
 
     public event EventHandler<bool>? CanGoBackChanged;
 
+    readonly DispatcherTimer countdown = new() { Interval = TimeSpan.FromSeconds(1) };
+
     public ShellPage()
     {
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
         Loaded += OnLoaded;
+        Unloaded += (_, _) =>
+        {
+            ViewModel.PropertyChanged -= OnViewModelChanged;
+            countdown.Stop();
+        };
+        countdown.Tick += (_, _) => ViewModel.Tick();
 
         var f1 = new KeyboardAccelerator { Key = VirtualKey.F1 };
         f1.Invoked += (_, e) => { e.Handled = true; OnHelp(this, new RoutedEventArgs()); };
@@ -50,7 +58,10 @@ public sealed partial class ShellPage : Page
         Open(NavigationModel.Landing, null);
         try
         {
-            await ViewModel.LoadAsync(CancellationToken.None);
+            // Signed in now: client_flags come with the settings, and Capabilities decide the navigation.
+            await Task.WhenAll(
+                ViewModel.LoadAsync(CancellationToken.None),
+                App.Services.GetRequiredService<Core.Api.PlatformSettingsService>().RefreshAsync());
         }
         catch (Error)
         {
@@ -61,12 +72,21 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    // Network handlers report system state from background threads, so changes are marshalled to the UI thread.
     void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(() => OnViewModelChanged(sender, e));
+            return;
+        }
         if (e.PropertyName is nameof(ShellViewModel.Personal) or nameof(ShellViewModel.Administration) or nameof(ShellViewModel.Developer) or nameof(ShellViewModel.Footer))
             BuildMenu();
-        if (e.PropertyName is nameof(ShellViewModel.VersionBanner) or nameof(ShellViewModel.RequiresTwoFactorSetup))
+        if (e.PropertyName is nameof(ShellViewModel.Banners))
             UpdateBanners();
+        if (e.PropertyName is nameof(ShellViewModel.RequiresTwoFactorSetup) && ViewModel.RequiresTwoFactorSetup
+            && Current is { } t && !ShellViewModel.TwoStepAllowedScreens.Contains(t.ScreenId))
+            Open("ACC-05", null);
     }
 
     /// <summary>Group headers Personal · Administration · Developer, each shown only when it has items (IA §2).</summary>
@@ -111,9 +131,14 @@ public sealed partial class ShellPage : Page
         if (args.InvokedItemContainer?.Tag is string id) Open(id, null);
     }
 
-    /// <summary>Opens a screen by id. Used by the menu, the palette, deep links and drill-ins.</summary>
+    /// <summary>
+    /// Opens a screen by id. Used by the menu, the palette, deep links and drill-ins. A staff account without two-step
+    /// verification is sent to ACC-05 instead of anything outside the screens it may still use (GLB-03).
+    /// </summary>
     public void Open(string screenId, string? parameter)
     {
+        if (ViewModel.RequiresTwoFactorSetup && !ShellViewModel.TwoStepAllowedScreens.Contains(screenId))
+            (screenId, parameter) = ("ACC-05", null);
         var page = Pages.GetValueOrDefault(screenId, typeof(ScreenPage));
         ContentFrame.Navigate(page, new ScreenTarget(screenId, parameter));
     }
@@ -165,19 +190,57 @@ public sealed partial class ShellPage : Page
 
     void UpdateBanners()
     {
-        VersionBar.IsOpen = ViewModel.VersionBanner is not null;
-        VersionBar.Message = ViewModel.VersionBanner?.Message ?? "";
-        VersionBar.IsClosable = ViewModel.VersionBanner is { Blocking: false };
-        TwoFactorBar.IsOpen = ViewModel.RequiresTwoFactorSetup;
+        BannerHost.Children.Clear();
+        foreach (var banner in ViewModel.Banners)
+        {
+            var bar = new InfoBar
+            {
+                IsOpen = true,
+                Message = banner.Message,
+                IsClosable = banner.Dismissible,
+                Severity = banner.Severity switch
+                {
+                    BannerSeverity.Error => InfoBarSeverity.Error,
+                    BannerSeverity.Warning => InfoBarSeverity.Warning,
+                    _ => InfoBarSeverity.Informational,
+                },
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(bar, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+            if (banner.ActionLabel is { } label)
+            {
+                var action = new Button { Content = label };
+                action.Click += (_, _) => OnBannerAction(banner);
+                bar.ActionButton = action;
+            }
+            bar.CloseButtonClick += (_, _) => ViewModel.Dismiss(banner);
+            BannerHost.Children.Add(bar);
+        }
+
+        // Update required stops everything: the page goes, the banner and its Update button stay (GLB-03).
+        ContentFrame.Visibility = ViewModel.Banners.Any(b => b.Kind == BannerKind.UpdateRequired) ? Visibility.Collapsed : Visibility.Visible;
+
+        // Count down "Retrying in {n}s" only while a countdown banner shows.
+        var counting = ViewModel.Banners.Any(b => b.Kind is BannerKind.Unavailable or BannerKind.ReadOnly);
+        if (counting && !countdown.IsEnabled) countdown.Start();
+        else if (!counting && countdown.IsEnabled) countdown.Stop();
+    }
+
+    async void OnBannerAction(Banner banner)
+    {
+        switch (banner.Kind)
+        {
+            case BannerKind.TwoStepRequired:
+                Open("ACC-05", null);
+                break;
+            case BannerKind.UpdateRequired or BannerKind.UpdateAvailable:
+                // The App Installer feed offers the new version (docs/RELEASING.md); until then, the Windows guide.
+                await Launcher.LaunchUriAsync(HelpLinks.WindowsApp);
+                break;
+        }
     }
 
     async void OnHelp(object sender, RoutedEventArgs e) =>
         await Launcher.LaunchUriAsync(Current is { } t ? HelpLinks.ForScreen(t.ScreenId) : HelpLinks.WindowsApp);
-
-    // GLB-03 Update: the App Installer feed offers the new version (docs/RELEASING.md).
-    async void OnUpdate(object sender, RoutedEventArgs e) => await Launcher.LaunchUriAsync(HelpLinks.WindowsApp);
-
-    void OnTurnOnTwoFactor(object sender, RoutedEventArgs e) => Open("ACC-05", null);
 
     void AddAccelerator(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
     {

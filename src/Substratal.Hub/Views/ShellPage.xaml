@@ -24,24 +24,8 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- GLB-03 app-wide banners: version notices, two-factor requirement, offline. -->
-            <StackPanel Grid.Row="0" Margin="36,12,36,0" Spacing="8">
-                <InfoBar x:Name="VersionBar" IsClosable="True" Severity="Warning">
-                    <InfoBar.ActionButton>
-                        <Button Click="OnUpdate" Content="Update" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-                <InfoBar
-                    x:Name="TwoFactorBar"
-                    IsClosable="False"
-                    Message="Your account has administrator permissions. Turn on two-factor authentication to keep using them."
-                    Severity="Warning"
-                    Title="Two-factor authentication required">
-                    <InfoBar.ActionButton>
-                        <Button Click="OnTurnOnTwoFactor" Content="Turn on 2FA" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-            </StackPanel>
+            <!-- GLB-03 app-wide banners, most severe first, built from ShellViewModel.Banners. -->
+            <StackPanel x:Name="BannerHost" Grid.Row="0" Margin="36,12,36,0" Spacing="8" />
 
             <!-- Page header: TitleLarge + BreadcrumbBar for drill-ins + help (PLATFORM-SPEC §2). -->
             <Grid Grid.Row="1" Margin="36,20,36,8" ColumnSpacing="12">

@@ -15,6 +15,10 @@ public sealed class SessionManager(HttpClient authHttp, ITokenStore store, TimeP
     public static readonly TimeSpan RefreshAhead = TimeSpan.FromSeconds(60);
 
     readonly SemaphoreSlim refreshGate = new(1, 1);
+
+    /// <summary>Serializes GLB-03 <i>Confirm it's you</i>, so concurrent step-up failures share one prompt.</summary>
+    internal SemaphoreSlim StepUpGate { get; } = new(1, 1);
+    internal TimeProvider Clock => clock;
     string? accessToken;
     DateTimeOffset accessExpiresAt;
 
@@ -22,6 +26,9 @@ public sealed class SessionManager(HttpClient authHttp, ITokenStore store, TimeP
     public string? UserId { get; private set; }
     public string? SessionId { get; private set; }
     public bool IsSignedIn => accessToken is not null;
+
+    /// <summary>When this session last proved a second factor through step-up. Step-up operations accept it for 10 minutes.</summary>
+    public DateTimeOffset MfaVerifiedAt { get; private set; }
 
     public event EventHandler<SessionEndReason>? Ended;
     public event EventHandler<ApiEnvironment>? EnvironmentChanged;
@@ -106,6 +113,31 @@ public sealed class SessionManager(HttpClient authHttp, ITokenStore store, TimeP
         }
     }
 
+    /// <summary>
+    /// Step-up: prove a second factor again with <c>POST /auth/reauthenticate</c>. The response is a new access token
+    /// for the same session carrying a fresh <c>mfa_verified_at</c>; the refresh token doesn't change.
+    /// </summary>
+    public async Task ReauthenticateAsync(StepUpProof proof, CancellationToken cancellationToken = default)
+    {
+        var token = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Step-up needs a signed-in session.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "auth/reauthenticate")
+        {
+            Content = JsonContent.Create(new ReauthenticateRequest(proof.Code, proof.RecoveryCode), ApiJson.Default.ReauthenticateRequest),
+        };
+        request.Headers.Authorization = new("Bearer", token);
+        using var response = await authHttp.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new HubApiException(await ApiError.TryReadAsync(response, cancellationToken).ConfigureAwait(false)
+                ?? new ApiError((int)response.StatusCode, "http_error", response.ReasonPhrase ?? "", null, null));
+
+        var body = await response.Content.ReadFromJsonAsync(ApiJson.Default.ReauthenticateResponse, cancellationToken).ConfigureAwait(false);
+        if (body?.AccessToken is null) throw new InvalidOperationException("The API returned no access token for step-up.");
+        accessToken = body.AccessToken;
+        accessExpiresAt = clock.GetUtcNow().AddSeconds(body.ExpiresIn ?? 900);
+        MfaVerifiedAt = body.MfaVerifiedAt ?? clock.GetUtcNow();
+    }
+
     /// <summary>Sign out: revoke on the server (best effort), then forget everything locally (§3 rule 4).</summary>
     public async Task SignOutAsync(bool everywhere = false, CancellationToken cancellationToken = default)
     {
@@ -171,5 +203,6 @@ public sealed class SessionManager(HttpClient authHttp, ITokenStore store, TimeP
         accessExpiresAt = default;
         UserId = null;
         SessionId = null;
+        MfaVerifiedAt = default;
     }
 }

@@ -83,9 +83,9 @@ public static class NavigationModel
 }
 
 /// <summary>
-/// Client feature flags (CLIENT-ARCHITECTURE §10). Every Hub operation is built as of API v1.8.0, so the defaults are
-/// on; a <c>404</c> or <c>501</c> from a gated endpoint turns its flag off for the session. Remote config replaces
-/// these once the API serves flags ([api-gaps] G11, CompositeCode/substratalapps.com#48).
+/// Client feature flags (CLIENT-ARCHITECTURE §10). The compiled-in defaults are on for everything the API has built;
+/// <c>client_flags</c> from <c>GET /platform/settings</c> override them (<see cref="Api.PlatformSettingsService"/>), and a
+/// <c>404</c> or <c>501</c> from a gated endpoint turns its flag off for the session.
 /// </summary>
 public sealed class FeatureFlags
 {
@@ -101,4 +101,39 @@ public sealed class FeatureFlags
     public bool Sso { get; set; }
     public bool Passkeys { get; set; }
     public bool HostedLaunch { get; set; }
+
+    /// <summary>Raised after remote flags are applied, so the shell can rebuild its navigation.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>
+    /// Applies <c>client_flags</c> from <c>GET /platform/settings</c>. Names are the snake_case flag names in
+    /// CLIENT-ARCHITECTURE §10; unknown names are ignored, and flags the server doesn't send keep their value.
+    /// </summary>
+    public void Apply(IReadOnlyDictionary<string, bool> remote)
+    {
+        var changed = false;
+        foreach (var (name, value) in remote)
+        {
+            if (!Setters.TryGetValue(name, out var accessor) || accessor.Get(this) == value) continue;
+            accessor.Set(this, value);
+            changed = true;
+        }
+        if (changed) Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    static readonly Dictionary<string, (Func<FeatureFlags, bool> Get, Action<FeatureFlags, bool> Set)> Setters = new(StringComparer.Ordinal)
+    {
+        ["organizations"] = (f => f.Organizations, (f, v) => f.Organizations = v),
+        ["notifications"] = (f => f.Notifications, (f, v) => f.Notifications = v),
+        ["send_notifications"] = (f => f.SendNotifications, (f, v) => f.SendNotifications = v),
+        ["webhooks"] = (f => f.Webhooks, (f, v) => f.Webhooks = v),
+        ["billing"] = (f => f.Billing, (f, v) => f.Billing = v),
+        ["app_settings"] = (f => f.AppSettings, (f, v) => f.AppSettings = v),
+        ["app_roles"] = (f => f.AppRoles, (f, v) => f.AppRoles = v),
+        ["tier_changes"] = (f => f.TierChanges, (f, v) => f.TierChanges = v),
+        ["audit_export"] = (f => f.AuditExport, (f, v) => f.AuditExport = v),
+        ["sso"] = (f => f.Sso, (f, v) => f.Sso = v),
+        ["passkeys"] = (f => f.Passkeys, (f, v) => f.Passkeys = v),
+        ["hosted_launch"] = (f => f.HostedLaunch, (f, v) => f.HostedLaunch = v),
+    };
 }

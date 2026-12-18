@@ -74,4 +74,7 @@ internal sealed record ErrorBody(string? Code, string? Message, JsonElement? Det
 [JsonSerializable(typeof(Auth.RefreshRequest))]
 [JsonSerializable(typeof(Auth.LogoutRequest))]
 [JsonSerializable(typeof(Auth.AuthResponse))]
+[JsonSerializable(typeof(Auth.ReauthenticateRequest))]
+[JsonSerializable(typeof(Auth.ReauthenticateResponse))]
+[JsonSerializable(typeof(PlatformSettingsResponse))]
 internal sealed partial class ApiJson : JsonSerializerContext;

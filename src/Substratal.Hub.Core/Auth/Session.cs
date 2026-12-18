@@ -58,6 +58,8 @@ internal sealed record LoginRequest(string Email, string Password, bool? TestMod
 internal sealed record MfaVerifyRequest(string MfaToken, string? Code, string? RecoveryCode);
 internal sealed record RefreshRequest(string RefreshToken);
 internal sealed record LogoutRequest(bool AllSessions);
+internal sealed record ReauthenticateRequest(string? Code, string? RecoveryCode);
+internal sealed record ReauthenticateResponse(string? AccessToken, int? ExpiresIn, DateTimeOffset? MfaVerifiedAt);
 
 /// <summary>Either an <c>AuthSession</c> or an <c>MfaChallenge</c>; the login response is a <c>oneOf</c> of the two.</summary>
 internal sealed record AuthResponse(
