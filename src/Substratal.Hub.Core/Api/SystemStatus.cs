@@ -131,15 +131,17 @@ public sealed class SystemStateHandler(SystemStatus status) : DelegatingHandler
             throw;
         }
 
+        // Keep every error body by request id: the generated client only parses declared statuses (ApiError.Of).
+        var error = response.IsSuccessStatusCode ? null : await ApiError.TryReadAsync(response, cancellationToken).ConfigureAwait(false);
+        if (error is not null) ApiError.Remember(error);
+
         switch (response.StatusCode)
         {
             case HttpStatusCode.ServiceUnavailable:
-                var error = await ApiError.TryReadAsync(response, cancellationToken).ConfigureAwait(false);
                 status.ReportUnavailable(RetryAfter(response), IsReadOnly(error));
                 break;
             case HttpStatusCode.Forbidden:
-                var forbidden = await ApiError.TryReadAsync(response, cancellationToken).ConfigureAwait(false);
-                if (forbidden?.Code == "mfa_enrollment_required") status.ReportTwoStepRequired(true);
+                if (error?.Code == "mfa_enrollment_required") status.ReportTwoStepRequired(true);
                 status.ReportReachable(success: false);
                 break;
             default:

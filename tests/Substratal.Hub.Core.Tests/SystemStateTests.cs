@@ -230,6 +230,18 @@ public class StepUpTests
 public class ErrorStateTests
 {
     [Fact]
+    public async Task Reading_an_error_leaves_the_body_readable_for_the_generated_client()
+    {
+        // Regression: disposing the content stream here made Kiota throw ObjectDisposedException on every error.
+        using var response = StubHandler.Json(HttpStatusCode.Unauthorized, """{"error":{"code":"invalid_mfa_code","message":"Wrong."}}""");
+        Assert.Equal("invalid_mfa_code", (await ApiError.TryReadAsync(response, TestContext.Current.CancellationToken))?.Code);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+        using var reader = new StreamReader(stream);
+        Assert.Contains("invalid_mfa_code", await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void A_403_is_a_forbidden_state_with_the_spec_copy_and_no_retry()
     {
         var state = ErrorState.From(new ApiError(403, "forbidden", "No.", "req_1", null));

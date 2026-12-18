@@ -97,7 +97,7 @@ public sealed partial class UsersViewModel(SubstratalApiClient api) : Observable
             cursor = page?.Page?.NextCursor;
             HasMore = page?.Page?.HasMore ?? false;
         }
-        catch (Exception e) when (e is Error or HttpRequestException or TimeoutException)
+        catch (Exception e) when (ErrorState.From(e) is not null)
         {
             Failure = ErrorState.From(e);
         }

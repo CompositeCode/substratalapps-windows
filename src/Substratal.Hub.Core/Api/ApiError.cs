@@ -30,6 +30,59 @@ public sealed record ApiError(int Status, string Code, string Message, string? R
 
     static readonly IReadOnlyDictionary<string, string> Empty = new Dictionary<string, string>();
 
+    /// <summary>
+    /// The API error behind any exception a call can throw, or null for one that isn't an API error. The generated
+    /// client parses error bodies only for status codes an operation declares, and most don't list the cross-cutting
+    /// ones (401, 403, 429, 503: Conventions defines them once). For those it throws a bare Kiota
+    /// <c>ApiException</c>; the body was recorded by <see cref="SystemStateHandler"/>, keyed by <c>X-Request-Id</c>,
+    /// so it's recovered here, falling back to the status code alone.
+    /// </summary>
+    public static ApiError? Of(Exception exception) => exception switch
+    {
+        Generated.Models.Error e => From(e),
+        HubApiException e => e.Error,
+        Microsoft.Kiota.Abstractions.ApiException e => Recall(RequestIdOf(e)) ?? FromStatus(e.ResponseStatusCode, RequestIdOf(e)),
+        _ => null,
+    };
+
+    static string? RequestIdOf(Microsoft.Kiota.Abstractions.ApiException e) =>
+        e.ResponseHeaders.TryGetValue("X-Request-Id", out var ids) ? ids.FirstOrDefault() : null;
+
+    /// <summary>When nothing but the status is known: the code Conventions uses for it.</summary>
+    static ApiError FromStatus(int status, string? requestId) => new(status, status switch
+    {
+        401 => "unauthenticated",
+        403 => "forbidden",
+        404 => "not_found",
+        429 => "rate_limited",
+        503 => "service_unavailable",
+        >= 500 => "internal_error",
+        _ => "http_error",
+    }, "", requestId, null);
+
+    // Recent error bodies by request id, so Of() can recover what Kiota didn't parse. Small and bounded: an error is
+    // looked up right after its response, on the same call.
+    const int Remembered = 64;
+    static readonly Lock RecentGate = new();
+    static readonly Dictionary<string, ApiError> Recent = new(StringComparer.Ordinal);
+    static readonly Queue<string> RecentOrder = new();
+
+    internal static void Remember(ApiError error)
+    {
+        if (error.RequestId is not { } id) return;
+        lock (RecentGate)
+        {
+            if (Recent.TryAdd(id, error)) RecentOrder.Enqueue(id);
+            while (RecentOrder.Count > Remembered) Recent.Remove(RecentOrder.Dequeue());
+        }
+    }
+
+    static ApiError? Recall(string? requestId)
+    {
+        if (requestId is null) return null;
+        lock (RecentGate) return Recent.GetValueOrDefault(requestId);
+    }
+
     /// <summary>From the generated client's exception, keeping the request id from the response headers.</summary>
     public static ApiError From(Generated.Models.Error e)
     {
@@ -43,10 +96,11 @@ public sealed record ApiError(int Status, string Code, string Message, string? R
         if (response.IsSuccessStatusCode || response.Content is null) return null;
         try
         {
+            // Read the buffered bytes, never the content stream: HttpContent hands every later reader (Kiota, the
+            // caller) the same cached stream, so reading or disposing it here would break them.
             await response.Content.LoadIntoBufferAsync(cancellationToken).ConfigureAwait(false);
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var envelope = await JsonSerializer.DeserializeAsync(stream, ApiJson.Default.ErrorEnvelope, cancellationToken).ConfigureAwait(false);
-            if (stream.CanSeek) stream.Position = 0;
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var envelope = JsonSerializer.Deserialize(bytes, ApiJson.Default.ErrorEnvelope);
             if (envelope?.Error is not { } e) return null;
             var requestId = response.Headers.TryGetValues("X-Request-Id", out var ids) ? ids.FirstOrDefault() : null;
             return new ApiError((int)response.StatusCode, e.Code ?? "unknown", e.Message ?? "", requestId, e.Details);

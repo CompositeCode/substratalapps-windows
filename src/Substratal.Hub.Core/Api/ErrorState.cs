@@ -38,8 +38,7 @@ public sealed record ErrorState(
     public static ErrorState? From(Exception exception) => exception switch
     {
         OperationCanceledException when exception is not TaskCanceledException { InnerException: TimeoutException } => null,
-        Generated.Models.Error e => From(ApiError.From(e)),
-        HubApiException e => From(e.Error),
+        _ when ApiError.Of(exception) is { } error => From(error),
         HttpRequestException or TaskCanceledException or TimeoutException =>
             new(ErrorKind.Offline, "You're offline. Check your connection and try again.", [], null, null, exception.Message, NoFields),
         _ => new(ErrorKind.General, "Something went wrong on our side.", [], null, null, exception.Message, NoFields),
