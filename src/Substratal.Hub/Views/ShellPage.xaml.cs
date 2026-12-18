@@ -23,6 +23,8 @@ public sealed partial class ShellPage : Page
     {
         ["USR-01"] = typeof(UsersPage),
         ["SET-01"] = typeof(SettingsPage),
+        ["ACC-04"] = typeof(SecurityPage),
+        ["ACC-05"] = typeof(EnableTwoFactorPage),
     };
 
     public ShellViewModel ViewModel { get; } = App.Services.GetRequiredService<ShellViewModel>();

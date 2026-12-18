@@ -31,6 +31,9 @@ public partial class App : Application
                 services.AddTransient<SignInViewModel>();
                 services.AddSingleton<ShellViewModel>();
                 services.AddTransient<UsersViewModel>();
+                services.AddTransient<SecurityViewModel>();
+                services.AddTransient<EnableTwoFactorViewModel>();
+                services.AddTransient<DisableTwoFactorViewModel>();
             })
             .Build();
     }

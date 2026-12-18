@@ -49,16 +49,7 @@ public sealed partial class UsersPage : Page, IScreenPage, IRefreshable
         if (e.ClickedItem is UserRow row) OpenUser(row.Id);
     }
 
-    void OnInvite(object sender, RoutedEventArgs e) => Shell?.Open("USR-02", null);
+    void OnInvite(object sender, RoutedEventArgs e) => this.Shell()?.Open("USR-02", null);
 
-    void OpenUser(string id) => Shell?.Open("USR-03", id);
-
-    ShellPage? Shell => FindShell(this);
-
-    static ShellPage? FindShell(DependencyObject start)
-    {
-        for (var node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(start); node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
-            if (node is ShellPage shell) return shell;
-        return null;
-    }
+    void OpenUser(string id) => this.Shell()?.Open("USR-03", id);
 }

@@ -51,6 +51,21 @@
                 </Grid>
             </Border>
 
+            <TextBlock Margin="0,24,0,8" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Account" />
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16" MinHeight="{StaticResource SettingsCardMinHeight}" Click="OnSecurity">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon VerticalAlignment="Center" Glyph="&#xEA18;" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Security" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Password, two-step verification, and where you're signed in" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+
             <TextBlock Margin="0,24,0,8" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Help" />
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="4">

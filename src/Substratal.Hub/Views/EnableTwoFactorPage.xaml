@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Substratal.Hub.Views.EnableTwoFactorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ACC-05 Turn on two-step verification. Windows container: page with BreadcrumbBar (the shell's header). -->
+    <ScrollViewer>
+        <StackPanel Margin="36,0,36,36" MaxWidth="720" HorizontalAlignment="Left" Spacing="16">
+            <InfoBar x:Name="MessageBar" IsClosable="False" Severity="Error" />
+
+            <!-- Start -->
+            <StackPanel x:Name="StartPanel" Spacing="12">
+                <TextBlock TextWrapping="Wrap" Text="Each time you sign in, and before sensitive changes, Substratal will ask for a 6-digit code from an authenticator app on your phone, such as Microsoft Authenticator, 1Password or the iPhone Passwords app." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="StartButton" Click="OnStart" Content="Set up an authenticator app" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Name="SignInAgainButton" Click="OnSignInAgain" Content="Sign in again" Visibility="Collapsed" />
+                </StackPanel>
+                <ProgressRing x:Name="StartProgress" HorizontalAlignment="Left" IsActive="False" />
+            </StackPanel>
+
+            <!-- Steps 1–2: scan, then confirm -->
+            <StackPanel x:Name="ScanPanel" Spacing="16" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="1. Scan this code" />
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- A QR code must be dark on light to scan, whatever the theme. -->
+                    <Border Padding="12" Background="White" CornerRadius="{ThemeResource OverlayCornerRadius}">
+                        <Image x:Name="QrImage" Width="200" Height="200" AutomationProperties.Name="QR code for your authenticator app" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                        <TextBlock TextWrapping="Wrap" Text="Can't scan it? Enter this setup key in your authenticator app instead." />
+                        <TextBlock Style="{StaticResource IdTextStyle}" FontSize="16" Text="{x:Bind ViewModel.GroupedSecret, Mode=OneWay}" />
+                        <Button Click="OnCopySetupKey" Content="Copy setup key" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="2. Enter the code it shows" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox
+                        x:Name="CodeBox"
+                        Width="160"
+                        InputScope="Number"
+                        IsSpellCheckEnabled="False"
+                        MaxLength="6"
+                        PlaceholderText="6-digit code"
+                        AutomationProperties.Name="6-digit code"
+                        Text="{x:Bind ViewModel.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Command="{x:Bind ViewModel.ConfirmCommand}" Content="Turn on" Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Step 3: recovery codes, shown once -->
+            <StackPanel x:Name="RecoveryPanel" Spacing="12" Visibility="Collapsed">
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="True"
+                    Severity="Success"
+                    Title="Two-step verification is on"
+                    Message="Save these 10 recovery codes now. Each works once, if you lose your phone. They won't be shown again." />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <ItemsControl x:Name="CodesList" ItemsSource="{x:Bind ViewModel.RecoveryCodes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VariableSizedWrapGrid ItemWidth="180" MaximumRowsOrColumns="2" Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Margin="0,4" FontFamily="{StaticResource IdFontFamily}" FontSize="16" IsTextSelectionEnabled="True" Text="{x:Bind}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="OnCopyCodes" Content="Copy all" />
+                    <Button Click="OnSaveCodes" Content="Save as file…" />
+                </StackPanel>
+                <CheckBox Content="I've saved these codes somewhere safe" IsChecked="{x:Bind ViewModel.SavedRecoveryCodes, Mode=TwoWay}" />
+                <Button Command="{x:Bind ViewModel.FinishCommand}" Content="Done" Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
