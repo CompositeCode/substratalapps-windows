@@ -21,7 +21,7 @@ namespace Substratal.Hub.Core.Api.Generated.Webhooks.Item.Test
         }
         /// <summary>Stores model information.</summary>
         public IBackingStore BackingStore { get; private set; }
-        /// <summary>The delivery_id property</summary>
+        /// <summary>The new delivery&apos;s id (`dlv_…`).</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? DeliveryId
@@ -35,6 +35,22 @@ namespace Substratal.Hub.Core.Api.Generated.Webhooks.Item.Test
         {
             get { return BackingStore?.Get<string>("delivery_id"); }
             set { BackingStore?.Set("delivery_id", value); }
+        }
+#endif
+        /// <summary>The webhook.test event&apos;s id (`wev_…`), the envelope&apos;s `id`.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? EventId
+        {
+            get { return BackingStore?.Get<string?>("event_id"); }
+            set { BackingStore?.Set("event_id", value); }
+        }
+#nullable restore
+#else
+        public string EventId
+        {
+            get { return BackingStore?.Get<string>("event_id"); }
+            set { BackingStore?.Set("event_id", value); }
         }
 #endif
         /// <summary>
@@ -64,6 +80,7 @@ namespace Substratal.Hub.Core.Api.Generated.Webhooks.Item.Test
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "delivery_id", n => { DeliveryId = n.GetStringValue(); } },
+                { "event_id", n => { EventId = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -74,6 +91,7 @@ namespace Substratal.Hub.Core.Api.Generated.Webhooks.Item.Test
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("delivery_id", DeliveryId);
+            writer.WriteStringValue("event_id", EventId);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

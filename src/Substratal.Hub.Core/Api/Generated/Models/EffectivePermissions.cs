@@ -87,6 +87,22 @@ namespace Substratal.Hub.Core.Api.Generated.Models
             get { return BackingStore?.Get<global::Substratal.Hub.Core.Api.Generated.Models.ResolvedEntitlementStatus?>("entitlement_status"); }
             set { BackingStore?.Set("entitlement_status", value); }
         }
+        /// <summary>The User&apos;s platform plan at `computed_at`, the same value an app token issued at that moment carries in its `plan` claim. Currently `free` or `standard`; more values may be added later.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Plan
+        {
+            get { return BackingStore?.Get<string?>("plan"); }
+            set { BackingStore?.Set("plan", value); }
+        }
+#nullable restore
+#else
+        public string Plan
+        {
+            get { return BackingStore?.Get<string>("plan"); }
+            set { BackingStore?.Set("plan", value); }
+        }
+#endif
         /// <summary>The roles property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -157,6 +173,7 @@ namespace Substratal.Hub.Core.Api.Generated.Models
                 { "computed_at", n => { ComputedAt = n.GetDateTimeOffsetValue(); } },
                 { "effective_permissions", n => { EffectivePermissionsProp = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "entitlement_status", n => { EntitlementStatus = n.GetEnumValue<global::Substratal.Hub.Core.Api.Generated.Models.ResolvedEntitlementStatus>(); } },
+                { "plan", n => { Plan = n.GetStringValue(); } },
                 { "roles", n => { Roles = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "user_id", n => { UserId = n.GetStringValue(); } },
                 { "user_status", n => { UserStatus = n.GetEnumValue<global::Substratal.Hub.Core.Api.Generated.Models.UserStatus>(); } },
@@ -175,6 +192,7 @@ namespace Substratal.Hub.Core.Api.Generated.Models
             writer.WriteDateTimeOffsetValue("computed_at", ComputedAt);
             writer.WriteCollectionOfPrimitiveValues<string>("effective_permissions", EffectivePermissionsProp);
             writer.WriteEnumValue<global::Substratal.Hub.Core.Api.Generated.Models.ResolvedEntitlementStatus>("entitlement_status", EntitlementStatus);
+            writer.WriteStringValue("plan", Plan);
             writer.WriteCollectionOfPrimitiveValues<string>("roles", Roles);
             writer.WriteStringValue("user_id", UserId);
             writer.WriteEnumValue<global::Substratal.Hub.Core.Api.Generated.Models.UserStatus>("user_status", UserStatus);
