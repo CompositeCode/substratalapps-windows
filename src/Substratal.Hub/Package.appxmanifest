@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Visual elements follow windows/brand-assets/Package.appxmanifest.snippet.xml. The Publisher must match the
-     signing certificate's subject; CI signs with the certificate described in docs/RELEASING.md. -->
+     signing certificate's subject; release signing (planned) uses the certificate described in docs/RELEASING.md. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
