@@ -60,6 +60,8 @@ public sealed partial class SettingsPage : Page, IScreenPage
             themes.Apply(root, preferences.ThemeMode, preferences.LightTheme, preferences.DarkTheme);
     }
 
+    void OnSecurity(object sender, RoutedEventArgs e) => this.Shell()?.Open("ACC-04", null);
+
     async void OnSignOut(object sender, RoutedEventArgs e) =>
         await App.Services.GetRequiredService<SessionManager>().SignOutAsync();
 

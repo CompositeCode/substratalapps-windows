@@ -8,7 +8,12 @@ namespace Substratal.Hub.Services;
 /// GLB-03 <b>Confirm it's you</b>: a ContentDialog asking for a TOTP code (or a recovery code) when an operation
 /// needs step-up. Wrong codes keep the dialog open with the reason; Cancel returns the original
 /// <c>403 reauthentication_required</c> to the caller.
-/// Passkeys come with ACC-05 (item 5 in docs/NEXT.md); until then the dialog offers TOTP and recovery codes only.
+/// It offers TOTP and recovery codes; passkeys follow once the app registers them (Windows WebAuthn).
+/// <para>
+/// WinUI allows one open ContentDialog per window. A screen must not make a step-up call (suspend, delete, a platform
+/// role change, turning off two-step…) while its own ContentDialog is still open: close it, call, and reopen on
+/// failure, as <see cref="Views.DisableTwoFactorDialog"/> does.
+/// </para>
 /// </summary>
 public sealed class ConfirmItsYouPrompt : IStepUpPrompt
 {
