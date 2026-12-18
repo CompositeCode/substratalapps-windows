@@ -1,0 +1,118 @@
+name: Upstream sync
+
+# Keeps this repo's generated code current with its two upstreams, and turns any change into one pull request
+# that CI has already checked:
+#
+#   the API contract  https://docs.substratalapps.com/openapi.yaml → api/openapi.yaml + Api/Generated (Kiota)
+#   the Hub specs     https://specs.substratalapps.com/spec/        → ScreenCatalog.g.cs + ErrorCopy.g.cs
+#
+# Without this, a spec change surfaces as a failed "Generated files match the specs" check on whatever unrelated
+# pull request happens to run next. A new Substratal-Version (a breaking API change) still needs a person: bump
+# ApiVersion.Current in the pull request (api/README.md).
+#
+# CI on the sync pull request: pushes made with GITHUB_TOKEN don't trigger pull_request workflows (GitHub holds
+# them at "action required"), but workflow_dispatch is allowed, so this job starts ci.yml on the branch itself.
+# Its checks attach to the branch's head commit, which is the pull request's.
+#
+# The branch keeps its original name, chore/api-contract-sync, so an open sync pull request carries over.
+#
+# Triggers: daily, by hand, or repository_dispatch from the API repo (api-contract-updated) or the specs repo
+# (specs-updated). Needs: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [api-contract-updated, specs-updated]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # to start ci.yml on the sync branch
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/api-contract-sync
+  GENERATED: >-
+    api
+    src/Substratal.Hub.Core/Api/Generated
+    src/Substratal.Hub.Core/Navigation/ScreenCatalog.g.cs
+    src/Substratal.Hub.Core/Api/ErrorCopy.g.cs
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Regenerate from the API contract
+        id: api
+        run: |
+          dotnet tool restore
+          scripts/gen-api.sh --fetch
+          if git diff --quiet -- api src/Substratal.Hub.Core/Api/Generated; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$(grep -m1 -E '^\s+version:' api/openapi.yaml | awk '{print $2}' | tr -d '"')" >> "$GITHUB_OUTPUT"
+
+      - name: Regenerate from the specs
+        id: specs
+        run: |
+          python3 scripts/gen-from-spec.py
+          if git diff --quiet -- src/Substratal.Hub.Core/Navigation/ScreenCatalog.g.cs src/Substratal.Hub.Core/Api/ErrorCopy.g.cs; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and test against it
+        if: steps.api.outputs.changed == 'true' || steps.specs.outputs.changed == 'true'
+        run: |
+          dotnet build src/Substratal.Hub.Core -c Release
+          dotnet test --project tests/Substratal.Hub.Core.Tests -c Release
+
+      - name: Open or update the pull request, and run CI on it
+        if: steps.api.outputs.changed == 'true' || steps.specs.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_CHANGED: ${{ steps.api.outputs.changed }}
+          SPECS_CHANGED: ${{ steps.specs.outputs.changed }}
+          VERSION: ${{ steps.api.outputs.version }}
+        run: |
+          parts=()
+          [ "$API_CHANGED" = true ] && parts+=("openapi.yaml $VERSION")
+          [ "$SPECS_CHANGED" = true ] && parts+=("the Hub specs")
+          title="Sync with $(printf '%s and ' "${parts[@]}" | sed 's/ and $//')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add $GENERATED
+          git commit -m "$title"
+          git push --force origin "$BRANCH"
+
+          body="Regenerated from upstream by [Upstream sync]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          | Upstream | Changed | Regenerated |
+          |---|---|---|
+          | API contract ([changelog](https://docs.substratalapps.com/changelog/)) | $API_CHANGED | \`api/openapi.yaml\` ($VERSION), \`Api/Generated\` |
+          | Hub specs ([changes](https://specs.substratalapps.com/)) | $SPECS_CHANGED | \`ScreenCatalog.g.cs\`, \`ErrorCopy.g.cs\` |
+
+          CI runs on this branch automatically. If the API added a new \`Substratal-Version\`, bump \`ApiVersion.Current\` here before merging."
+          if gh pr view "$BRANCH" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "$title" --body "$body"
+          else
+            gh pr create --head "$BRANCH" --base main --title "$title" --body "$body"
+          fi
+
+          gh workflow run ci.yml --ref "$BRANCH"
+          echo "Started CI on $BRANCH."

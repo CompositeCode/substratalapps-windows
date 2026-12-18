@@ -17,7 +17,7 @@
 
 ## Updating
 
-**Additive changes (most of them).** `api-sync.yml` runs daily, regenerates the client when the published contract changes, and opens a pull request. CI builds the app against it. Merge when it's green. To do it by hand:
+**Additive changes (most of them).** `upstream-sync.yml` runs daily, regenerates the client when the published contract changes, and opens a pull request. CI builds the app against it. Merge when it's green. To do it by hand:
 
 ```bash
 scripts/gen-api.sh --fetch

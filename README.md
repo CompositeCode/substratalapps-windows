@@ -55,7 +55,7 @@ Authorization: Bearer <access token>
 - `ApiVersionHandler` adds the header to every request, including sign-in, refresh and sign-out. Without it, the API answers `400 api_version_required` before authentication runs.
 - Older URLs with `/v1` now return `404 not_found`, with no redirect. A pasted `…/v1` environment URL is trimmed to the root (`ApiEnvironment.Root`).
 - A response carrying `Deprecation` and `Sunset` shows the GLB-03 "Update available" banner. `400 unsupported_api_version` shows "Update required".
-- The generated client tracks the API's additive changes automatically ([api-sync.yml](.github/workflows/api-sync.yml)). Moving to a new `Substratal-Version` is a deliberate change. See [api/README.md](api/README.md).
+- The generated client tracks the API's additive changes automatically ([upstream-sync.yml](.github/workflows/upstream-sync.yml)). Moving to a new `Substratal-Version` is a deliberate change. See [api/README.md](api/README.md).
 
 Verified against production on 2026-10-23: version `1` is accepted, `2` returns `unsupported_api_version`, a missing header returns `api_version_required`, and `/v1/…` returns `404`.
 
@@ -64,7 +64,7 @@ Verified against production on 2026-10-23: version `1` is accepted, `2` returns 
 | What | How |
 |---|---|
 | Screens and error copy | `scripts/gen-from-spec.py` generates `ScreenCatalog.g.cs` from `windows/SCREENS.md`, and `ErrorCopy.g.cs` from `COPY-AND-STATES.md`. CI fails if either is stale. |
-| API client | `scripts/gen-api.sh` regenerates it from `api/openapi.yaml`. CI fails if it's stale. `api-sync.yml` opens a pull request daily when the published contract changes. |
+| API client | `scripts/gen-api.sh` regenerates it from `api/openapi.yaml`. CI fails if it's stale. `upstream-sync.yml` opens a pull request daily when the published contract changes. |
 | Help center | `docs-dispatch.yml` asks the help center to rebuild whenever this repo's `main` changes. The help center also rebuilds daily and on API contract changes. |
 | Brand assets | `scripts/gen-msix-assets.mjs` renders the MSIX tiles from the brand SVG masters. |
 
